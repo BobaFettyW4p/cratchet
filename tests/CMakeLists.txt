@@ -18,6 +18,7 @@ add_executable(cratchet_tests
   replay_test.cpp
   result_test.cpp
   shard_test.cpp
+  spsc_ring_test.cpp
   timestamp_test.cpp)
 
 target_compile_definitions(cratchet_tests PRIVATE
