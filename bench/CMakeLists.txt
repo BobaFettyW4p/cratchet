@@ -8,6 +8,6 @@ target_compile_definitions(cratchet_bench PRIVATE
   CRATCHET_BENCH_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data")
 
 target_link_libraries(cratchet_bench PRIVATE
-  cratchet::core
+  cratchet::net
   benchmark::benchmark
   benchmark::benchmark_main)
