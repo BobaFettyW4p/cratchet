@@ -1,8 +1,6 @@
 #include "cratchet/capture.hpp"
 
 #include <algorithm>
-#include <array>
-#include <cstdio>
 #include <filesystem>
 #include <stdexcept>
 #include <utility>
@@ -70,11 +68,15 @@ std::string day_string(std::int64_t days) {
   const std::uint64_t mp = (5 * doy + 2) / 153;
   const std::uint64_t day = doy - (153 * mp + 2) / 5 + 1;
   const std::uint64_t month = mp < 10 ? mp + 3 : mp - 9;
-  std::array<char, 32> buf{};
-  std::snprintf(buf.data(), buf.size(), "%04lld-%02u-%02u",
-                static_cast<long long>(year + (month <= 2 ? 1 : 0)), static_cast<unsigned>(month),
-                static_cast<unsigned>(day));
-  return buf.data();
+  const std::int64_t y = year + (month <= 2 ? 1 : 0);
+  auto two = [](std::uint64_t v) {
+    return std::string{static_cast<char>('0' + v / 10), static_cast<char>('0' + v % 10)};
+  };
+  std::string ys = std::to_string(y < 0 ? -y : y);
+  if (ys.size() < 4) {
+    ys.insert(0, 4 - ys.size(), '0');
+  }
+  return (y < 0 ? "-" : "") + ys + "-" + two(month) + "-" + two(day);
 }
 
 bool is_day_string(std::string_view s) {
