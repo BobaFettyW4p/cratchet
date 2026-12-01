@@ -39,6 +39,8 @@ constexpr std::string_view usage_text = R"(usage:
         --nats-config PATH  NATS config (default /app/services/common/nats.config.json)
         --dry-run           print ticks to stdout (<subject><TAB><json>); no NATS connection
         --record PATH       append every raw frame to PATH (capture format)
+        --capture-dir DIR   append raw frames to DIR/<YYYY-MM-DD>.jsonl (UTC, rotates daily);
+                            overrides "capture_dir" in the config; not with --record
         --duration SECONDS  exit after this long (default: run until SIGINT/SIGTERM)
         --verbose           debug logging
   cratchet normalize [--config PATH] [--publish [--nats-config PATH]] <capture.jsonl>
@@ -168,6 +170,7 @@ int run(const std::vector<std::string_view>& args) {
   std::string nats_config_path(cratchet::default_nats_config_path);
   bool dry_run = false;
   std::optional<std::string> record_path;
+  std::optional<std::string> capture_dir;
   std::optional<std::int64_t> duration_seconds;
   for (std::size_t i = 0; i < args.size(); ++i) {
     if (args[i] == "--config") {
@@ -178,6 +181,8 @@ int run(const std::vector<std::string_view>& args) {
       dry_run = true;
     } else if (args[i] == "--record") {
       record_path = take_value(args, i);
+    } else if (args[i] == "--capture-dir") {
+      capture_dir = take_value(args, i);
     } else if (args[i] == "--duration") {
       duration_seconds = parse_seconds(take_value(args, i));
       if (!duration_seconds) {
@@ -195,10 +200,19 @@ int run(const std::vector<std::string_view>& args) {
                       config.products.size(), config.channels.size(), config.num_shards,
                       config.ws_uri);
 
+  if (!capture_dir && !config.capture_dir.empty()) {
+    capture_dir = config.capture_dir;
+  }
+  if (record_path && capture_dir) {
+    throw usage_error{"--record and capture_dir/--capture-dir are mutually exclusive"};
+  }
   std::optional<cratchet::capture_writer> recorder;
   if (record_path) {
     recorder.emplace(*record_path);
     cratchet::log::info("recording raw frames to {}", *record_path);
+  } else if (capture_dir) {
+    recorder.emplace(cratchet::capture_writer::rotating(*capture_dir));
+    cratchet::log::info("recording raw frames to {}/<YYYY-MM-DD>.jsonl (UTC)", *capture_dir);
   }
 
   // Like the Python ingestor, connect to NATS (and set up the stream) before the feed.
