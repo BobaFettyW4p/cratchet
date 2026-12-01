@@ -17,6 +17,7 @@ target_compile_definitions(cratchet_core_tests PRIVATE
   CRATCHET_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
 target_link_libraries(cratchet_core_tests PRIVATE
+  cratchet_options
   cratchet::core
   GTest::gtest_main)
 
@@ -35,6 +36,7 @@ target_compile_definitions(cratchet_tests PRIVATE
   CRATCHET_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
 target_link_libraries(cratchet_tests PRIVATE
+  cratchet_options
   cratchet::net
   Boost::asio
   Boost::beast
