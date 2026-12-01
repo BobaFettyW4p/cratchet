@@ -409,6 +409,96 @@ parse_result parse_l2update(od::object& object, std::vector<level_change>& chang
   return parse_result::ok(msg);
 }
 
+parse_result parse_match(od::object& object, bool last_match) {
+  match msg;
+  msg.last_match = last_match;
+  enum : std::uint8_t {
+    product_bit,
+    trade_bit,
+    sequence_bit,
+    maker_bit,
+    taker_bit,
+    time_bit,
+    price_bit,
+    size_bit,
+    side_bit
+  };
+  required_fields seen;
+  std::optional<double> price;
+  std::optional<double> size;
+  auto status = for_each_field(object, [&](std::string_view key, od::value& value) -> field_status {
+    if (key == "product_id") {
+      seen.see(product_bit);
+      return read_string(value, key, msg.product_id);
+    }
+    if (key == "trade_id") {
+      seen.see(trade_bit);
+      return read_int(value, key, msg.trade_id);
+    }
+    if (key == "sequence") {
+      seen.see(sequence_bit);
+      return read_int(value, key, msg.sequence);
+    }
+    if (key == "maker_order_id") {
+      seen.see(maker_bit);
+      return read_string(value, key, msg.maker_order_id);
+    }
+    if (key == "taker_order_id") {
+      seen.see(taker_bit);
+      return read_string(value, key, msg.taker_order_id);
+    }
+    if (key == "time") {
+      seen.see(time_bit);
+      return read_time(value, key, msg.time_ns);
+    }
+    if (key == "price") {
+      seen.see(price_bit);
+      return read_decimal(value, key, price);
+    }
+    if (key == "size") {
+      seen.see(size_bit);
+      return read_decimal(value, key, size);
+    }
+    if (key == "side") {
+      seen.see(side_bit);
+      std::string_view text;
+      if (auto side_status = read_string(value, key, text)) {
+        return side_status;
+      }
+      if (text == "buy") {
+        msg.side = side::buy;
+      } else if (text == "sell") {
+        msg.side = side::sell;
+      } else {
+        return error(parse_error_code::wrong_type, key);
+      }
+    }
+    return ok;
+  });
+  if (status) {
+    return parse_result::fail(*status);
+  }
+  constexpr std::array<std::pair<std::uint8_t, std::string_view>, 9> required{{
+      {product_bit, "product_id"},
+      {trade_bit, "trade_id"},
+      {sequence_bit, "sequence"},
+      {maker_bit, "maker_order_id"},
+      {taker_bit, "taker_order_id"},
+      {time_bit, "time"},
+      {price_bit, "price"},
+      {size_bit, "size"},
+      {side_bit, "side"},
+  }};
+  for (const auto& [bit, name] : required) {
+    if (!seen.has(bit)) {
+      return parse_result::fail(error(parse_error_code::missing_field, name));
+    }
+  }
+  msg.price = *price;
+  msg.size = *size;
+  return parse_result::ok(msg);
+}
+
 }  // namespace
 
 result<message, parse_error> parser::parse(std::string_view frame) {
@@ -443,7 +533,8 @@ result<message, parse_error> parser::parse(std::string_view frame) {
     return parse_result::ok(subscriptions{});
   }
   const bool known = type == "ticker" || type == "heartbeat" || type == "error" ||
-                     type == "snapshot" || type == "l2update";
+                     type == "snapshot" || type == "l2update" || type == "match" ||
+                     type == "last_match";
   if (!known) {
     return parse_result::ok(unknown{type});
   }
@@ -464,7 +555,10 @@ result<message, parse_error> parser::parse(std::string_view frame) {
   if (type == "snapshot") {
     return parse_snapshot(object, bids_, asks_);
   }
-  return parse_l2update(object, changes_);
+  if (type == "l2update") {
+    return parse_l2update(object, changes_);
+  }
+  return parse_match(object, type == "last_match");
 }
 
 }  // namespace cratchet::coinbase

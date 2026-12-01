@@ -84,6 +84,12 @@ TEST(config, ingestor_defaults_and_normalization) {
   EXPECT_EQ(config.health_port, 9000);
 }
 
+TEST(config, matches_is_a_configurable_channel) {
+  const auto config =
+      parse_ok(R"({"products": ["BTC-USD"], "channels": ["ticker", "heartbeat", "matches"]})");
+  EXPECT_EQ(config.channels, (std::vector<std::string>{"ticker", "heartbeat", "matches"}));
+}
+
 TEST(config, ingestor_errors) {
   EXPECT_NE(parse_error("{nope").find("invalid JSON"), std::string::npos);
   EXPECT_NE(parse_error("[]").find("not a JSON object"), std::string::npos);

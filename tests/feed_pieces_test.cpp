@@ -38,6 +38,12 @@ TEST(subscribe, matches_ledgerflux_request_shape) {
             R"("channels":["ticker","heartbeat"]})");
 }
 
+TEST(subscribe, includes_the_matches_channel_when_configured) {
+  EXPECT_EQ(cratchet::coinbase::subscribe_message({"BTC-USD"}, {"ticker", "heartbeat", "matches"}),
+            R"({"type":"subscribe","product_ids":["BTC-USD"],)"
+            R"("channels":["ticker","heartbeat","matches"]})");
+}
+
 TEST(ws_uri, parses_feed_uris) {
   using cratchet::ws_endpoint;
   EXPECT_EQ(cratchet::parse_ws_uri("wss://ws-feed.exchange.coinbase.com"),
