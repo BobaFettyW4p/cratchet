@@ -56,6 +56,15 @@ jobs:
       - name: Test
         env: { CC: "${{ matrix.cc }}", CXX: "${{ matrix.cxx }}" }
         run: scripts/in_container.sh ctest --preset dev
+      - name: Install and build the consumer against it
+        run: |
+          scripts/in_container.sh bash -c '
+            set -euo pipefail
+            cmake --install build/dev --prefix "$PWD/build/prefix"
+            deps=$(ls -d "$PWD"/build/dev/vcpkg_installed/*/ | grep -v "/vcpkg/" | head -1)
+            cmake -S tests/consumer -B build/consumer -DCMAKE_PREFIX_PATH="$PWD/build/prefix;$deps"
+            cmake --build build/consumer
+            ./build/consumer/consumer'
 
   sanitize-asan-ubsan:
     name: sanitize (asan+ubsan)

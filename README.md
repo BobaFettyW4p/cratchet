@@ -92,6 +92,25 @@ CRATCHET_DOCKER_NETWORK=cratchet-test CRATCHET_NATS_URL=nats://cratchet-nats:422
   scripts/in_container.sh ctest --preset dev
 ```
 
+## Consuming cratchet
+
+Install to a prefix, then use the package from another CMake project:
+
+```bash
+cmake --install build/dev --prefix /opt/cratchet
+```
+
+```cmake
+find_package(cratchet CONFIG REQUIRED)
+target_link_libraries(app PRIVATE cratchet::core)   # parser, tick, timestamps, order book
+# cratchet::net adds the feed handler and NATS publisher
+```
+
+Configure the consumer with `-DCMAKE_PREFIX_PATH=/opt/cratchet` (plus the vcpkg installed tree
+or toolchain file that provides simdjson, Boost, OpenSSL and nats.c). The package config always
+looks for those dependencies, including the net ones, because the libraries are static.
+`tests/consumer/` is a minimal example that CI builds against a temp prefix.
+
 ## Conventions
 
 Namespace `cratchet`, `snake_case` for files and identifiers (private members get
