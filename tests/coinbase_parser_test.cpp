@@ -1,10 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <variant>
 
+#include "cratchet/capture.hpp"
 #include "cratchet/coinbase/parser.hpp"
+#include "cratchet/timestamp.hpp"
 
 namespace {
 
@@ -102,6 +105,120 @@ TEST(coinbase_parser, ticker_errors) {
 
   err = parse_failure(p, frame(R"(,"sequence":1,"time":"1970-01-01T00:00:00Z","price":1.5)"));
   EXPECT_EQ(err.code, parse_error_code::wrong_type);
+}
+
+constexpr std::string_view match_frame =
+    R"({"type":"match","trade_id":856451841,"maker_order_id":"ac928c66-ca53-498f-9c13-a110027a60e8",)"
+    R"("taker_order_id":"132fb6ae-456b-4654-b4e0-d4b9e3fba3d5","side":"buy","size":"0.00278924",)"
+    R"("price":"1774.63","product_id":"ETH-USD","sequence":105356083884,)"
+    R"("time":"2026-11-19T01:53:22.814377Z"})";
+
+TEST(coinbase_parser, match) {
+  parser p;
+  const auto msg = parse_as<match>(p, match_frame);
+  EXPECT_EQ(msg.product_id, "ETH-USD");
+  EXPECT_EQ(msg.trade_id, 856451841);
+  EXPECT_EQ(msg.sequence, 105356083884);
+  EXPECT_EQ(msg.maker_order_id, "ac928c66-ca53-498f-9c13-a110027a60e8");
+  EXPECT_EQ(msg.taker_order_id, "132fb6ae-456b-4654-b4e0-d4b9e3fba3d5");
+  EXPECT_EQ(msg.time_ns, *cratchet::parse_rfc3339_ns("2026-11-19T01:53:22.814377Z"));
+  EXPECT_EQ(msg.time_ns % 1'000'000'000, 814'377'000);
+  EXPECT_EQ(msg.price, 1774.63);
+  EXPECT_EQ(msg.size, 0.00278924);
+  EXPECT_EQ(msg.side, side::buy);
+  EXPECT_FALSE(msg.last_match);
+}
+
+TEST(coinbase_parser, last_match_is_a_match_with_a_flag) {
+  parser p;
+  std::string frame(match_frame);
+  frame.replace(frame.find("\"match\""), 7, "\"last_match\"");
+  frame.replace(frame.find("\"buy\""), 5, "\"sell\"");
+  const auto msg = parse_as<match>(p, frame);
+  EXPECT_TRUE(msg.last_match);
+  EXPECT_EQ(msg.side, side::sell);
+  EXPECT_EQ(msg.trade_id, 856451841);
+  EXPECT_EQ(msg.price, 1774.63);
+}
+
+TEST(coinbase_parser, match_errors) {
+  parser p;
+  // Drop each required field in turn.
+  for (const char* key : {"trade_id", "sequence", "maker_order_id", "taker_order_id", "time",
+                          "price", "size", "side", "product_id"}) {
+    std::string frame(match_frame);
+    const auto at = frame.find(std::string("\"") + key + "\"");
+    ASSERT_NE(at, std::string::npos) << key;
+    // Rename the key so the rest of the frame stays valid JSON.
+    frame.replace(at + 1, std::string_view(key).size(), "x_unused");
+    const auto err = parse_failure(p, frame);
+    EXPECT_EQ(err.code, parse_error_code::missing_field) << key;
+    EXPECT_EQ(err.field, key);
+  }
+
+  auto with = [](std::string_view from, std::string_view to) {
+    std::string frame(match_frame);
+    frame.replace(frame.find(from), from.size(), to);
+    return frame;
+  };
+  auto err = parse_failure(p, with("2026-11-19T01:53:22.814377Z", "yesterday"));
+  EXPECT_EQ(err.code, parse_error_code::bad_timestamp);
+  EXPECT_EQ(err.field, "time");
+  err = parse_failure(p, with("2026-11-19T01:53:22.814377Z", "2026-13-19T01:53:22Z"));
+  EXPECT_EQ(err.code, parse_error_code::bad_timestamp);
+  err = parse_failure(p, with("\"1774.63\"", "\"1774.6x\""));
+  EXPECT_EQ(err.code, parse_error_code::bad_number);
+  EXPECT_EQ(err.field, "price");
+  err = parse_failure(p, with("\"0.00278924\"", "0.5"));
+  EXPECT_EQ(err.code, parse_error_code::wrong_type);
+  EXPECT_EQ(err.field, "size");
+  err = parse_failure(p, with("\"buy\"", "\"hold\""));
+  EXPECT_EQ(err.code, parse_error_code::wrong_type);
+  EXPECT_EQ(err.field, "side");
+  err = parse_failure(p, with("856451841", "\"856451841\""));
+  EXPECT_EQ(err.code, parse_error_code::wrong_type);
+  EXPECT_EQ(err.field, "trade_id");
+}
+
+TEST(coinbase_parser, replay_matches_capture) {
+  cratchet::capture_reader capture(std::string(CRATCHET_TEST_DATA_DIR) + "/matches_sample.jsonl");
+  parser p;
+  std::size_t subs = 0;
+  std::size_t last = 0;
+  std::size_t live = 0;
+  std::int64_t prev_trade_id = 0;
+  std::int64_t prev_time_ns = 0;
+  double volume = 0.0;
+  while (const auto captured = capture.next()) {
+    auto parsed = p.parse(captured->msg);
+    ASSERT_TRUE(parsed) << to_string(parsed.error().code) << " in " << captured->msg;
+    if (std::holds_alternative<subscriptions>(parsed.value())) {
+      ++subs;
+      continue;
+    }
+    ASSERT_TRUE(std::holds_alternative<match>(parsed.value())) << captured->msg;
+    const auto& msg = std::get<match>(parsed.value());
+    EXPECT_GT(msg.price, 0.0);
+    EXPECT_GT(msg.size, 0.0);
+    EXPECT_FALSE(msg.maker_order_id.empty());
+    if (msg.last_match) {
+      ++last;
+      continue;
+    }
+    ++live;
+    if (msg.product_id == "ETH-USD") {
+      EXPECT_GT(msg.trade_id, prev_trade_id);
+      prev_trade_id = msg.trade_id;
+    }
+    EXPECT_GE(msg.time_ns, prev_time_ns);
+    prev_time_ns = msg.time_ns;
+    volume += msg.size;
+  }
+  EXPECT_EQ(subs, 1U);
+  EXPECT_EQ(last, 2U);
+  EXPECT_EQ(live, 5U);
+  EXPECT_EQ(prev_trade_id, 856451843);
+  EXPECT_NEAR(volume, 0.5 + 0.01 + 12.34567891 + 1 + 0.1, 1e-12);
 }
 
 TEST(coinbase_parser, heartbeat) {

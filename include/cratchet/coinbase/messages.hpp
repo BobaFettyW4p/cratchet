@@ -71,12 +71,28 @@ struct l2update {
   std::span<const level_change> changes;
 };
 
+// One trade from the `matches` channel. Coinbase sends "match" for live trades and "last_match"
+// once per product on subscribe (the most recent trade); both decode to this type.
+struct match {
+  std::string_view product_id;
+  std::int64_t trade_id{};
+  std::int64_t sequence{};
+  std::string_view maker_order_id;
+  std::string_view taker_order_id;
+  std::int64_t time_ns{};
+  double price{};
+  double size{};
+  // The side of the maker order, as Coinbase reports it: "sell" means a buyer took the ask.
+  coinbase::side side{};
+  bool last_match = false;  // true for "last_match"
+};
+
 // Any message with a "type" not listed above.
 struct unknown {
   std::string_view type;
 };
 
-using message =
-    std::variant<ticker, heartbeat, subscriptions, error_message, snapshot, l2update, unknown>;
+using message = std::variant<ticker, heartbeat, subscriptions, error_message, snapshot, l2update,
+                             match, unknown>;
 
 }  // namespace cratchet::coinbase
