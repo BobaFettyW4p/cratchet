@@ -71,6 +71,13 @@ TEST(config, ledgerflux_ingestor_configmap) {
   EXPECT_EQ(config.stream_name, "market_ticks");
   EXPECT_EQ(config.subject_prefix, "market.ticks");
   EXPECT_EQ(config.health_port, 8080);
+  EXPECT_TRUE(config.capture_dir.empty());
+}
+
+TEST(config, ingestor_capture_dir) {
+  EXPECT_EQ(parse_ok(R"({"products": ["A"], "capture_dir": "capture"})").capture_dir, "capture");
+  EXPECT_NE(parse_error(R"({"products": ["A"], "capture_dir": 5})").find("capture_dir"),
+            std::string::npos);
 }
 
 TEST(config, ingestor_defaults_and_normalization) {

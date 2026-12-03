@@ -68,6 +68,10 @@ build/dev/apps/cratchet run --config path/to/ingestor.json --nats-config path/to
 # No NATS: print ticks instead, and record raw frames for replay:
 build/dev/apps/cratchet run --config path/to/ingestor.json --dry-run --record feed.jsonl
 
+# Archive raw frames to capture/<YYYY-MM-DD>.jsonl (UTC, rolls over at midnight; or set
+# "capture_dir" in the ingestor config):
+build/dev/apps/cratchet run --config path/to/ingestor.json --capture-dir capture
+
 # Replay a recording through the parser and normalizer (add --publish to send it to NATS):
 build/dev/apps/cratchet normalize feed.jsonl
 ```
