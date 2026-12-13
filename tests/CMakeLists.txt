@@ -11,6 +11,7 @@ add_executable(cratchet_core_tests
   json_test.cpp
   order_book_test.cpp
   result_test.cpp
+  spsc_ring_test.cpp
   timestamp_test.cpp)
 
 target_compile_definitions(cratchet_core_tests PRIVATE
