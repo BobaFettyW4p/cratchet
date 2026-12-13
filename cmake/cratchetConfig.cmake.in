@@ -1,0 +1,13 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(simdjson CONFIG)
+
+# cratchet::net is a static library; its private dependencies are still needed at link time.
+# Always found, for simplicity, so core-only consumers need them installed too.
+find_dependency(OpenSSL)
+find_dependency(boost_asio CONFIG)
+find_dependency(boost_beast CONFIG)
+find_dependency(cnats CONFIG)
+
+include("${CMAKE_CURRENT_LIST_DIR}/cratchetTargets.cmake")
