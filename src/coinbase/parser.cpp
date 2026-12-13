@@ -89,6 +89,19 @@ field_status read_decimal(od::value& value, std::string_view key, std::optional<
   return ok;
 }
 
+field_status read_decimal(od::value& value, std::string_view key, double& out) {
+  std::string_view text;
+  if (auto status = read_string(value, key, text)) {
+    return status;
+  }
+  const auto parsed = parse_decimal(text);
+  if (!parsed) {
+    return error(parse_error_code::bad_number, key);
+  }
+  out = *parsed;
+  return ok;
+}
+
 field_status read_time(od::value& value, std::string_view key, std::int64_t& out) {
   std::string_view text;
   if (auto status = read_string(value, key, text)) {
@@ -424,8 +437,6 @@ parse_result parse_match(od::object& object, bool last_match) {
     side_bit
   };
   required_fields seen;
-  std::optional<double> price;
-  std::optional<double> size;
   auto status = for_each_field(object, [&](std::string_view key, od::value& value) -> field_status {
     if (key == "product_id") {
       seen.see(product_bit);
@@ -453,11 +464,11 @@ parse_result parse_match(od::object& object, bool last_match) {
     }
     if (key == "price") {
       seen.see(price_bit);
-      return read_decimal(value, key, price);
+      return read_decimal(value, key, msg.price);
     }
     if (key == "size") {
       seen.see(size_bit);
-      return read_decimal(value, key, size);
+      return read_decimal(value, key, msg.size);
     }
     if (key == "side") {
       seen.see(side_bit);
@@ -494,8 +505,6 @@ parse_result parse_match(od::object& object, bool last_match) {
       return parse_result::fail(error(parse_error_code::missing_field, name));
     }
   }
-  msg.price = *price;
-  msg.size = *size;
   return parse_result::ok(msg);
 }
 

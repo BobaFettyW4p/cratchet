@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -121,7 +122,8 @@ TEST(coinbase_parser, match) {
   EXPECT_EQ(msg.sequence, 105356083884);
   EXPECT_EQ(msg.maker_order_id, "ac928c66-ca53-498f-9c13-a110027a60e8");
   EXPECT_EQ(msg.taker_order_id, "132fb6ae-456b-4654-b4e0-d4b9e3fba3d5");
-  EXPECT_EQ(msg.time_ns, *cratchet::parse_rfc3339_ns("2026-11-19T01:53:22.814377Z"));
+  EXPECT_EQ(std::optional<std::int64_t>(msg.time_ns),
+            cratchet::parse_rfc3339_ns("2026-11-19T01:53:22.814377Z"));
   EXPECT_EQ(msg.time_ns % 1'000'000'000, 814'377'000);
   EXPECT_EQ(msg.price, 1774.63);
   EXPECT_EQ(msg.size, 0.00278924);
