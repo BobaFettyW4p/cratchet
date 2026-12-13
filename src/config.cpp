@@ -178,6 +178,7 @@ result<ingestor_config, std::string> parse_ingestor_config(std::string_view json
            read_string(object, "stream_name", config.stream_name),
            read_string(object, "subject_prefix", config.subject_prefix),
            read_int(object, "health_port", health_port),
+           read_string(object, "capture_dir", config.capture_dir),
        }) {
     if (error) {
       return config_result::fail("ingestor config: " + *error);

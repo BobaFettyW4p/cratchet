@@ -10,4 +10,4 @@ add_executable(coinbase_parser_fuzz coinbase_parser_fuzz.cpp)
 # -fsanitize=fuzzer (the libFuzzer main and its instrumentation) is on this target only.
 target_compile_options(coinbase_parser_fuzz PRIVATE -fsanitize=fuzzer,address,undefined)
 target_link_options(coinbase_parser_fuzz PRIVATE -fsanitize=fuzzer,address,undefined)
-target_link_libraries(coinbase_parser_fuzz PRIVATE cratchet::core)
+target_link_libraries(coinbase_parser_fuzz PRIVATE cratchet::core cratchet_options)

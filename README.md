@@ -68,6 +68,10 @@ build/dev/apps/cratchet run --config path/to/ingestor.json --nats-config path/to
 # No NATS: print ticks instead, and record raw frames for replay:
 build/dev/apps/cratchet run --config path/to/ingestor.json --dry-run --record feed.jsonl
 
+# Archive raw frames to capture/<YYYY-MM-DD>.jsonl (UTC, rolls over at midnight; or set
+# "capture_dir" in the ingestor config):
+build/dev/apps/cratchet run --config path/to/ingestor.json --capture-dir capture
+
 # Replay a recording through the parser and normalizer (add --publish to send it to NATS):
 build/dev/apps/cratchet normalize feed.jsonl
 ```
@@ -87,6 +91,25 @@ docker run -d --rm --name cratchet-nats --network cratchet-test nats:2.10.22 -js
 CRATCHET_DOCKER_NETWORK=cratchet-test CRATCHET_NATS_URL=nats://cratchet-nats:4222 \
   scripts/in_container.sh ctest --preset dev
 ```
+
+## Consuming cratchet
+
+Install to a prefix, then use the package from another CMake project:
+
+```bash
+cmake --install build/dev --prefix /opt/cratchet
+```
+
+```cmake
+find_package(cratchet CONFIG REQUIRED)
+target_link_libraries(app PRIVATE cratchet::core)   # parser, tick, timestamps, order book
+# cratchet::net adds the feed handler and NATS publisher
+```
+
+Configure the consumer with `-DCMAKE_PREFIX_PATH=/opt/cratchet` (plus the vcpkg installed tree
+or toolchain file that provides simdjson, Boost, OpenSSL and nats.c). The package config always
+looks for those dependencies, including the net ones, because the libraries are static.
+`tests/consumer/` is a minimal example that CI builds against a temp prefix.
 
 ## Conventions
 

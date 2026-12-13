@@ -29,6 +29,9 @@ struct ingestor_config {
   std::string stream_name{"market_ticks"};
   std::string subject_prefix{"market.ticks"};
   std::uint16_t health_port = 8080;
+  // Cratchet extension (not in LedgerFlux): directory for daily capture files,
+  // <capture_dir>/<YYYY-MM-DD>.jsonl. Empty: no rotating capture.
+  std::string capture_dir;
 };
 
 // The shared nats.config.json (LedgerFlux services/common/config.py, load_nats_config).
