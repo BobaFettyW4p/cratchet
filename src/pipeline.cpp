@@ -84,6 +84,8 @@ void pipeline::on_frame(std::string_view frame, std::int64_t recv_ns) {
           ++stats_.snapshots;
         } else if constexpr (std::is_same_v<message_type, coinbase::l2update>) {
           ++stats_.l2updates;
+        } else if constexpr (std::is_same_v<message_type, coinbase::match>) {
+          ++stats_.other;  // parsed and captured; not converted to a tick yet
         } else if constexpr (std::is_same_v<message_type, coinbase::error_message>) {
           ++stats_.coinbase_errors;
           log::error("feed error: {} ({})", msg.message, msg.reason);
